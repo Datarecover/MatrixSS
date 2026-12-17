@@ -4,3 +4,5 @@ scrnsave/libscrnsave.a
 matrix.o
 MatrixSS.scr
 MatrixSS.7z
+
+/build/

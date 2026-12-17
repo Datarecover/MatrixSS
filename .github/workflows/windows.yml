@@ -1,0 +1,65 @@
+name: MatrixSS
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cross-compile with LLVM-MinGW
+        run: |
+          curl -fLsS --retry 3 https://github.com/mstorsjo/llvm-mingw/releases/download/20240619/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz -o llvm.tar.xz
+          echo "27d33157cc252c29ad6f777a96a0d94176fea1b534ff09b5071485def143b90e  llvm.tar.xz" | sha256sum -c -
+          tar xf llvm.tar.xz
+          export PATH="$PWD/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64/bin:$PATH"
+          for arch in x86 x64 ARM64; do bash build.sh "$arch"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          retention-days: 1
+          path: |
+            build/*/MatrixSS.scr
+            build/*/test.exe
+  test:
+    needs: build
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86, runner: windows-2022, machine: 332}
+          - {arch: x64, runner: windows-2022, machine: 34404}
+          - {arch: ARM64, runner: windows-11-arm, machine: 43620}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidates
+      - name: Check target, version, settings, background and configuration window
+        working-directory: ${{ matrix.arch }}
+        shell: pwsh
+        run: |
+          $file = Get-Item ./MatrixSS.scr
+          $bytes = [IO.File]::ReadAllBytes($file.FullName)
+          $offset = [BitConverter]::ToInt32($bytes,60)
+          if ([BitConverter]::ToUInt16($bytes,$offset+4) -ne ${{ matrix.machine }}) { throw 'Wrong architecture' }
+          if ($file.VersionInfo.FileVersion -ne '1.2.0') { throw 'Wrong version' }
+          ./test.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native tests failed' }
+          $p = Start-Process -FilePath $file.FullName -ArgumentList '/c' -PassThru
+          try {
+            if (!$p.WaitForInputIdle(10000)) { throw 'Dialog timeout' }
+            Start-Sleep -Milliseconds 500
+            $p.Refresh()
+            if ($p.HasExited -or !$p.MainWindowHandle.ToInt64()) { throw 'Missing configuration window' }
+          } finally {
+            if (!$p.HasExited) { $p.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatrixSS-1.2-${{ matrix.arch }}
+          path: ${{ matrix.arch }}/MatrixSS.scr
+          if-no-files-found: error

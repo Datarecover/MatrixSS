@@ -1,5 +1,18 @@
-Matrix Screen Saver
-===================
+# MatrixSS 1.2
+
+**Version 1.2 by [Datarecover](https://github.com/Datarecover)**, based on OscarL's Windows port of Louai Munajim's original screen saver.
+
+This fork saves all eight options on OK and reads them when opening the configuration dialog. It repaints the background black at startup, handles pointer-sized Windows values and keeps random glyph indices within the character table.
+
+## Download and test
+
+Open a successful [Windows workflow run](https://github.com/Datarecover/MatrixSS/actions/workflows/windows.yml) and download the MatrixSS-1.2 archive for x86, x64 or ARM64. Extract MatrixSS.scr. Right-click it and choose Configure, then reopen the dialog to check your settings. Test before installing. Versions 1.1 and 1.2 share the same per-user settings.
+
+## Build
+
+On Linux, put LLVM-MinGW 20240619 UCRT on PATH and run `bash build.sh x64` (or x86 or ARM64). The output is in `build/<architecture>/`. Windows tests use a temporary registry key and an off-screen bitmap. Check startup on a physical display separately, especially with multiple monitors.
+
+## Original notes by OscarL (v1.1)
 
 A really lightweight Screen Saver that looks something like this:
 
@@ -46,8 +59,7 @@ What is it good for
 Usage:
 ------
 
-Download the [MatrixSS-v1.1.7z](https://github.com/OscarL/MatrixSS/releases/download/v1.1/MatrixSS-v1.1.7z) file, extract "MatrixSS.scr" to a suitable directory, right-click on it, select: "Test", "Config", or "Install" as you wish.
-
+The [original 1.1 release](https://github.com/OscarL/MatrixSS/releases/tag/v1.1) is archived upstream.
 
 Building
 --------

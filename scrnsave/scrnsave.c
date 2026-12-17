@@ -58,20 +58,17 @@ static int ISSPACE(char c)
   return (c == ' ' || c == '\t');
 }
 
-#define ISNUM(c) ((c) >= '0' && c <= '9')
-static unsigned long
-_toul(const char *s)
+extern INT_PTR WINAPI MatrixConfigDialog(HWND, UINT, WPARAM, LPARAM);
+
+static UINT_PTR parse_handle(const char *s)
 {
-  unsigned long res;
-  unsigned long n;
-  const char *p;
-  for (p = s; *p; p++)
-    if (!ISNUM(*p)) break;
-  p--;
-  res = 0;
-  for (n = 1; p >= s; p--, n *= 10)
-    res += (*p - '0') * n;
-  return res;
+  UINT_PTR value = 0;
+  while (*s >= '0' && *s <= '9') {
+    unsigned digit = *s++ - '0';
+    if (value > ((UINT_PTR)-1 - digit) / 10) return 0;
+    value = value * 10 + digit;
+  }
+  return value;
 }
 
 /* screen saver entry point */
@@ -105,7 +102,7 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hPrevInst,
             {
               hPwdLib = LoadLibrary(TEXT("PASSWORD.CPL"));
               if (hPwdLib)
-                VerifyScreenSavePwd = GetProcAddress(hPwdLib, szVerifyPassword);
+                VerifyScreenSavePwd = (VERIFYPWDPROC) GetProcAddress(hPwdLib, szVerifyPassword);
             }
           RegCloseKey(hKey);
         }
@@ -128,7 +125,7 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hPrevInst,
             HWND hParent;
             fChildPreview = TRUE;
             while (ISSPACE(*++p));
-            hParent = (HWND) (unsigned long long)_toul(p);
+            hParent = (HWND) parse_handle(p);
             if (hParent && IsWindow(hParent))
               return LaunchScreenSaver(hParent);
           }
@@ -146,7 +143,7 @@ int APIENTRY WinMain(HINSTANCE hInst, HINSTANCE hPrevInst,
             /* change screen saver password */
             HWND hParent;
             while (ISSPACE(*++p));
-            hParent = (HWND) (unsigned long long) _toul(p);
+            hParent = (HWND) parse_handle(p);
             if (!hParent || !IsWindow(hParent))
               hParent = GetForegroundWindow();
             ScreenSaverChangePassword(hParent);
@@ -170,7 +167,7 @@ static void LaunchConfig(void)
   RegisterDialogClasses(hMainInstance);
   /* display configure dialog */
   DialogBox(hMainInstance, MAKEINTRESOURCE(DLG_SCRNSAVECONFIGURE),
-            GetForegroundWindow(), (DLGPROC) ScreenSaverConfigureDialog);
+            GetForegroundWindow(), MatrixConfigDialog);
 }
 
 
@@ -209,7 +206,7 @@ static int LaunchScreenSaver(HWND hParent)
       rc.top = GetSystemMetrics(SM_YVIRTUALSCREEN);
       rc.right = GetSystemMetrics(SM_CXVIRTUALSCREEN);
       rc.bottom = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-      style |= WS_VISIBLE;
+      /* Finish WM_CREATE before displaying the first frame. */
     }
 
   /* create main screen saver window */
@@ -221,8 +218,8 @@ static int LaunchScreenSaver(HWND hParent)
   /* display window and start pumping messages */
   if (hMainWindow)
     {
-      UpdateWindow(hMainWindow);
       ShowWindow(hMainWindow, SW_SHOW);
+      RedrawWindow(hMainWindow, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
 
       while (GetMessage(&msg, NULL, 0, 0) == TRUE)
         {
@@ -235,7 +232,7 @@ restore:
   /* restore system */
   if (w95 && !fChildPreview)
     SystemParametersInfo(SPI_SCREENSAVERRUNNING, FALSE, &foo, 0);
-  FreeLibrary(hPwdLib);
+  if (hPwdLib) FreeLibrary(hPwdLib);
   return msg.wParam;
 }
 
@@ -290,7 +287,7 @@ static LRESULT WINAPI SysScreenSaverProc(HWND hWnd, UINT msg,
   return ScreenSaverProc(hWnd, msg, wParam, lParam);
 }
 
-LONG WINAPI DefScreenSaverProc(HWND hWnd, UINT msg,
+LRESULT WINAPI DefScreenSaverProc(HWND hWnd, UINT msg,
                                WPARAM wParam, LPARAM lParam)
 {
   /* don't do any special processing when in preview mode */
@@ -380,7 +377,7 @@ static BOOL RegisterClasses(void)
   cls.lpszClassName = CLASS_SCRNSAVE;
   cls.hbrBackground = GetStockObject(BLACK_BRUSH);
   cls.hInstance = hMainInstance;
-  cls.style = CS_VREDRAW | CS_HREDRAW | CS_SAVEBITS | CS_PARENTDC;
+  cls.style = CS_VREDRAW | CS_HREDRAW;
   cls.lpfnWndProc = (WNDPROC) SysScreenSaverProc;
   cls.cbWndExtra = 0;
   cls.cbClsExtra = 0;

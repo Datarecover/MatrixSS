@@ -1,3 +1,4 @@
+// MatrixSS 1.2 - Datarecover fork of OscarL/MatrixSS, based on Louai Munajim.
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -14,7 +15,7 @@ void CheckUserDefinedValues();
 void CreateDestroyStreams();
 void UpdateStreams();
 void DisplayStreams(HWND hwnd);
-int OnCtlColor(HWND, HDC);
+INT_PTR OnCtlColor(HWND, HDC);
 
 
 // the max possible size for all streams
@@ -37,9 +38,6 @@ HFONT hfont;
 static int screenWidth;
 static int screenHeight;
 
-// handle to registry to store user defined values
-HKEY hRegKey;
-unsigned long result;
 HDC hdc;
 
 static HBITMAP hbitmap;
@@ -47,70 +45,67 @@ static HBITMAP hbitmapOk, hbitmapOk1, hbitmapCancel, hbitmapCancel1;
 static HINSTANCE ghInstance;
 
 
-char szWinName[] = "MatrixSS";
+static const char settingsPath[] = "Software\\louai\\Screensaver\\MatrixCode";
+struct Setting { const char *name; DWORD *value; };
+static const Setting settings[] = {
+    {"MaxStream", &MaxStream}, {"BackTrace", &BackTrace},
+    {"Leading", &Leading}, {"SpacePad", &SpacePad},
+    {"SpeedDelay", &SpeedDelay}, {"Red", &r}, {"Green", &g}, {"Blue", &b}
+};
 
-
-void load_parameters()
+static void load_parameters()
 {
-    unsigned long datatype;
-    unsigned long datasize;
-
-    // set the values
-    RegCreateKeyEx(HKEY_CURRENT_USER, "Software\\louai\\Screensaver\\MatrixCode",
-                    0, szWinName, 0, KEY_ALL_ACCESS, NULL, &hRegKey, &result);
-
-    // if key was created
-    if (result == REG_CREATED_NEW_KEY) {
-        RegSetValueEx(hRegKey, "MaxStream", 0, REG_DWORD, (LPBYTE) &MaxStream, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "BackTrace", 0, REG_DWORD, (LPBYTE) &BackTrace, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "Leading", 0, REG_DWORD, (LPBYTE) &Leading, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "SpacePad", 0, REG_DWORD, (LPBYTE) &SpacePad, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "SpeedDelay", 0, REG_DWORD, (LPBYTE) &SpeedDelay, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "Red", 0, REG_DWORD, (LPBYTE) &r, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "Green", 0, REG_DWORD, (LPBYTE) &g, sizeof(DWORD));
-        RegSetValueEx(hRegKey, "Blue", 0, REG_DWORD, (LPBYTE) &b, sizeof(DWORD));
-    } else {
-        datasize = sizeof(DWORD);
-        RegQueryValueEx(hRegKey, "MaxStream", NULL, &datatype, (LPBYTE) &MaxStream, &datasize);
-        RegQueryValueEx(hRegKey, "BackTrace", NULL, &datatype, (LPBYTE) &BackTrace, &datasize);
-        RegQueryValueEx(hRegKey, "Leading", NULL, &datatype, (LPBYTE) &Leading, &datasize);
-        RegQueryValueEx(hRegKey, "SpacePad", NULL, &datatype, (LPBYTE) &SpacePad, &datasize);
-        RegQueryValueEx(hRegKey, "SpeedDelay", NULL, &datatype, (LPBYTE) &SpeedDelay, &datasize);
-        // version 1.1 did not have red green and blue keys
-        if (RegQueryValueEx(hRegKey, "Red", NULL, &datatype, (LPBYTE) &r, &datasize))
-            RegSetValueEx(hRegKey, "Red", 0, REG_DWORD, (LPBYTE) &r, sizeof(DWORD));
-        if (RegQueryValueEx(hRegKey, "Green", NULL, &datatype, (LPBYTE) &g, &datasize))
-            RegSetValueEx(hRegKey, "Green", 0, REG_DWORD, (LPBYTE) &g, sizeof(DWORD));
-        if (RegQueryValueEx(hRegKey, "Blue", NULL, &datatype, (LPBYTE) &b, &datasize))
-            RegSetValueEx(hRegKey, "Blue", 0, REG_DWORD, (LPBYTE) &b, sizeof(DWORD));
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, settingsPath, 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+        for (size_t i = 0; i < sizeof(settings)/sizeof(settings[0]); ++i) {
+            DWORD value, type, size = sizeof(value);
+            if (RegQueryValueExA(key, settings[i].name, NULL, &type,
+                                 (LPBYTE)&value, &size) == ERROR_SUCCESS &&
+                type == REG_DWORD && size == sizeof(value))
+                *settings[i].value = value;
+        }
+        RegCloseKey(key);
     }
-
-    // check to make sure values are within reason
     CheckUserDefinedValues();
-
-    screenWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-    screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
 }
 
-
-LONG WINAPI ScreenSaverProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+static LONG save_parameters()
 {
-    static UINT uTimer = 0; // Timer for the screen saver
+    HKEY key;
+    LONG status = RegCreateKeyExA(HKEY_CURRENT_USER, settingsPath, 0, NULL, 0,
+                                  KEY_SET_VALUE, NULL, &key, NULL);
+    if (status != ERROR_SUCCESS) return status;
+    for (size_t i = 0; i < sizeof(settings)/sizeof(settings[0]); ++i) {
+        status = RegSetValueExA(key, settings[i].name, 0, REG_DWORD,
+                                (const BYTE *)settings[i].value, sizeof(DWORD));
+        if (status != ERROR_SUCCESS) break;
+    }
+    RegCloseKey(key);
+    return status;
+}
 
-    load_parameters();
+LRESULT WINAPI ScreenSaverProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    static UINT_PTR uTimer = 0; // Timer for the screen saver
 
     switch (message) {
         case WM_CREATE:
             hfont = (HFONT) GetStockObject(OEM_FIXED_FONT);
-            uTimer = (UINT) SetTimer(hwnd, 309, 50, NULL);
+            uTimer = SetTimer(hwnd, 309, 50, NULL);
 
             srand(time(0));
 
-            CheckUserDefinedValues();
+            load_parameters();
 
             screenWidth = GetSystemMetrics(SM_CXVIRTUALSCREEN);
             screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
             break;
+
+        case WM_ERASEBKGND: {
+            RECT client;
+            GetClientRect(hwnd, &client);
+            return FillRect((HDC)wparam, &client, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        }
 
         case WM_TIMER:
             CreateDestroyStreams();
@@ -120,8 +115,6 @@ LONG WINAPI ScreenSaverProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 
         case WM_DESTROY:
             KillTimer(hwnd, uTimer);
-            DeleteObject(hfont);
-            DestroyWindow(hwnd);
             PostQuitMessage(0);
             break;
         default:
@@ -131,17 +124,17 @@ LONG WINAPI ScreenSaverProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 }
 
 
-int OnCtlColor(HWND /*hDlg*/, HDC hDC)
+INT_PTR OnCtlColor(HWND /*hDlg*/, HDC hDC)
 {
     SetTextColor(hDC, RGB(255, 255, 255));
     SetBkColor(hDC, RGB(0, 0, 0));
-    return ((int) GetStockObject(BLACK_BRUSH));
+    return ((INT_PTR) GetStockObject(BLACK_BRUSH));
 }
 
 
 #define kSS 256
 
-BOOL WINAPI ScreenSaverConfigureDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPARAM lparam)
+extern "C" INT_PTR WINAPI MatrixConfigDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPARAM lparam)
 {
     int w, h;
     RECT rect;
@@ -157,6 +150,7 @@ BOOL WINAPI ScreenSaverConfigureDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPAR
 
     switch (imsg) {
         case WM_INITDIALOG:
+            load_parameters();
             w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
             h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
             GetWindowRect(hdlg, &rect);
@@ -168,28 +162,28 @@ BOOL WINAPI ScreenSaverConfigureDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPAR
             SetWindowPos(hdlg, HWND_NOTOPMOST, x, y, cx, cy, SWP_SHOWWINDOW);
             // center the dialog box
 
-            _snprintf(szDebug, kSS, "%d", MaxStream);
+            _snprintf(szDebug, kSS, "%lu", MaxStream);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_MAXSTREAMS), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", BackTrace);
+            _snprintf(szDebug, kSS, "%lu", BackTrace);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_BACKTRACE), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", Leading);
+            _snprintf(szDebug, kSS, "%lu", Leading);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_LEADING), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", SpacePad);
+            _snprintf(szDebug, kSS, "%lu", SpacePad);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_SPACEPAD), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", SpeedDelay);
+            _snprintf(szDebug, kSS, "%lu", SpeedDelay);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_SPEEDDELAY), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", r);
+            _snprintf(szDebug, kSS, "%lu", r);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_RED), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", g);
+            _snprintf(szDebug, kSS, "%lu", g);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_GREEN), szDebug);
 
-            _snprintf(szDebug, kSS, "%d", b);
+            _snprintf(szDebug, kSS, "%lu", b);
             Edit_SetText(GetDlgItem(hdlg, IDC_EDIT_BLUE), szDebug);
 
             hbitmap = LoadBitmap(ghInstance, MAKEINTRESOURCE(IDB_BITMAP_TEST));
@@ -285,6 +279,7 @@ BOOL WINAPI ScreenSaverConfigureDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPAR
 
         case WM_COMMAND:
             switch (LOWORD(wparam)) {
+                case IDOK:
                 case IDC_BUTTON_OK:
 
                     // save the values to the registry
@@ -300,14 +295,11 @@ BOOL WINAPI ScreenSaverConfigureDialog(HWND hdlg, UINT imsg, WPARAM wparam, LPAR
 
                     CheckUserDefinedValues();
 
-                    RegSetValueEx(hRegKey, "MaxStream", 0, REG_DWORD, (LPBYTE) &MaxStream, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "BackTrace", 0, REG_DWORD, (LPBYTE) &BackTrace, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "Leading", 0, REG_DWORD, (LPBYTE) &Leading, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "SpacePad", 0, REG_DWORD, (LPBYTE) &SpacePad, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "SpeedDelay", 0, REG_DWORD, (LPBYTE) &SpeedDelay, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "Red", 0, REG_DWORD, (LPBYTE) &r, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "Green", 0, REG_DWORD, (LPBYTE) &g, sizeof(DWORD));
-                    RegSetValueEx(hRegKey, "Blue", 0, REG_DWORD, (LPBYTE) &b, sizeof(DWORD));
+                    if (save_parameters() != ERROR_SUCCESS) {
+                        MessageBoxA(hdlg, "Could not save all settings. Check registry permissions and retry.",
+                                    "MatrixSS", MB_OK | MB_ICONERROR);
+                        return TRUE;
+                    }
 
                     SendMessage(hdlg, WM_CLOSE, 7777, 0);
                     return TRUE;
@@ -481,7 +473,7 @@ void DisplayStreams(HWND hwnd)
                                               g - streamOrigSpeed[i] * incG,
                                               b - streamOrigSpeed[i] * incB)
                         );
-                        TextOut(hdc, x, y, (char*) (szBuffer + (rand() * COUNT / 32767)), 1);
+                        TextOut(hdc, x, y, (char*) (szBuffer + (rand() % COUNT)), 1);
                     } else if (j == 1) {
                         int incR = r / 3 / (SpeedDelay + 1);
                         int incG = g / 3 / (SpeedDelay + 1);
@@ -492,7 +484,7 @@ void DisplayStreams(HWND hwnd)
                                               g / 3 - streamOrigSpeed[i] * incG,
                                               b / 3 - streamOrigSpeed[i] * incB)
                         );
-                        TextOut(hdc, x, y - (j * textHeight), (char*) (szBuffer + (rand() * COUNT / 32767)), 1);
+                        TextOut(hdc, x, y - (j * textHeight), (char*) (szBuffer + (rand() % COUNT)), 1);
                     } else {
                         SetTextColor(hdc, RGB(0, 0, 0)); // erase
                         TextOut(hdc, x, y - (rand() * SpacePad / 32767 + Leading) * textHeight, "W", 1);
