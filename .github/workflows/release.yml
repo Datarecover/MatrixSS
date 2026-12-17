@@ -34,7 +34,7 @@ jobs:
           done
           sha256sum -c SHA256SUMS.txt
           cat > notes.md <<'NOTES'
-          **Created by (C) (0deHunter**
+          **(C) Alexander Tsymbal  aka (0deHunter**
 
           MatrixSS 1.2 builds on OscarL's Windows port of Louai Munajim's screen saver.
 

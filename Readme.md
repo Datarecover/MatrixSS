@@ -1,6 +1,6 @@
 # MatrixSS 1.2
 
-**Created by (C) (0deHunter**
+**(C) Alexander Tsymbal  aka (0deHunter**
 
 Version 1.2 of the [Datarecover fork](https://github.com/Datarecover/MatrixSS) is based on OscarL's Windows port of Louai Munajim's original screen saver.
 
