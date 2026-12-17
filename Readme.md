@@ -6,7 +6,7 @@ This fork saves all eight options on OK and reads them when opening the configur
 
 ## Download and test
 
-Open a successful [Windows workflow run](https://github.com/Datarecover/MatrixSS/actions/workflows/windows.yml) and download the MatrixSS-1.2 archive for x86, x64 or ARM64. Extract MatrixSS.scr. Right-click it and choose Configure, then reopen the dialog to check your settings. Test before installing. Versions 1.1 and 1.2 share the same per-user settings.
+[Download MatrixSS 1.2](https://github.com/Datarecover/MatrixSS/releases/tag/v1.2) for [x64](https://github.com/Datarecover/MatrixSS/releases/download/v1.2/MatrixSS-1.2-x64.zip), [x86](https://github.com/Datarecover/MatrixSS/releases/download/v1.2/MatrixSS-1.2-x86.zip) or [ARM64](https://github.com/Datarecover/MatrixSS/releases/download/v1.2/MatrixSS-1.2-ARM64.zip). Extract MatrixSS.scr. Right-click it and choose Configure, then reopen the dialog to check your settings. Test before installing. Versions 1.1 and 1.2 share the same per-user settings.
 
 ## Build
 

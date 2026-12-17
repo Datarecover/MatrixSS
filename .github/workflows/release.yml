@@ -1,0 +1,47 @@
+name: Publish MatrixSS 1.2
+on:
+  push:
+    tags: ['v1.2']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'Datarecover/MatrixSS'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and publish the tested Windows archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Datarecover/MatrixSS
+        run: |
+          set -euo pipefail
+          run=50154799510
+          tested=b596184f19ed6d91bdffd57dd4ddb2c862ccbb15
+          test "$(gh api repos/$GH_REPO/actions/runs/$run --jq '.head_sha + " " + .conclusion')" = "$tested success"
+          test "$(gh api repos/$GH_REPO/compare/$tested...$GITHUB_SHA --jq '[.files[].filename | select(. != "Readme.md" and . != ".github/workflows/release.yml")] | length')" = 0
+          cat > SHA256SUMS.txt <<'HASHES'
+          d0299236abb1baccd0596a1199ae82c6ca812ef614da9e1fd9e09aa8ef625804  MatrixSS-1.2-x64.zip
+          aaef698fa5cd8215cb9f830bdadca1a0d12a9bba0206c9874f008914ca87df34  MatrixSS-1.2-x86.zip
+          5a0a460ace900ab38dcd682373e16be4c17da02a8856f6acc2f60e0f76fd39d8  MatrixSS-1.2-ARM64.zip
+          HASHES
+          for arch in x64 x86 ARM64; do
+            name="MatrixSS-1.2-$arch"
+            id=$(gh api repos/$GH_REPO/actions/runs/$run/artifacts --jq ".artifacts[] | select(.name == \"$name\") | .id")
+            gh api repos/$GH_REPO/actions/artifacts/$id/zip > "$name.zip"
+          done
+          sha256sum -c SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          **MatrixSS 1.2 by Datarecover** builds on OscarL's Windows port of Louai Munajim's screen saver.
+
+          - Saves all eight settings and restores them when Configure opens.
+          - Paints the startup background black to reduce the initial flash.
+          - Adds native x64 and ARM64 builds alongside x86 and fixes random character selection.
+
+          Choose **x64** for most Intel and AMD PCs, **ARM64** for Windows on Arm, or **x86** for 32-bit Windows. Extract MatrixSS.scr, right-click it and choose Test or Configure before installing. Version 1.2 shares settings with 1.1.
+
+          [Windows tests and build provenance](https://github.com/Datarecover/MatrixSS/actions/runs/50154799510). SHA256SUMS.txt covers the three ZIP files.
+          NOTES
+          gh release create v1.2 --verify-tag --title "MatrixSS 1.2" --notes-file notes.md MatrixSS-1.2-*.zip SHA256SUMS.txt
