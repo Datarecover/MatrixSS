@@ -1,6 +1,8 @@
 # MatrixSS 1.2
 
-**Version 1.2 by [Datarecover](https://github.com/Datarecover)**, based on OscarL's Windows port of Louai Munajim's original screen saver.
+**Created by (C) (0deHunter**
+
+Version 1.2 of the [Datarecover fork](https://github.com/Datarecover/MatrixSS) is based on OscarL's Windows port of Louai Munajim's original screen saver.
 
 This fork saves all eight options on OK and reads them when opening the configuration dialog. It repaints the background black at startup, handles pointer-sized Windows values and keeps random glyph indices within the character table.
 

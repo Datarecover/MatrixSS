@@ -140,11 +140,12 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "CompanyName", "Datarecover"
+   VALUE "LegalCopyright", "Created by (C) (0deHunter"
    VALUE "ProductName", "MatrixSS"
    VALUE "FileDescription", "MatrixSS screen saver - Datarecover fork"
    VALUE "FileVersion", "1.2.0"
    VALUE "ProductVersion", "1.2.0"
-   VALUE "Comments", "Original by Louai Munajim, Windows port by OscarL, version 1.2 by Datarecover"
+   VALUE "Comments", "Original by Louai Munajim, Windows port by OscarL, version 1.2 by (0deHunter"
   END
  END
  BLOCK "VarFileInfo"
