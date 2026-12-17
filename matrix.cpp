@@ -1,4 +1,4 @@
-// (C) Alexander Tsymbal  aka (0deHunter
+// (C) Alexander Tsymbal aka (0deHunter
 // MatrixSS 1.2 - Datarecover fork of OscarL/MatrixSS, based on Louai Munajim.
 #include <stdio.h>
 #include <stdlib.h>

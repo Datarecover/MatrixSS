@@ -140,7 +140,7 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "CompanyName", "Datarecover"
-   VALUE "LegalCopyright", "(C) Alexander Tsymbal  aka (0deHunter"
+   VALUE "LegalCopyright", "(C) Alexander Tsymbal aka (0deHunter"
    VALUE "ProductName", "MatrixSS"
    VALUE "FileDescription", "MatrixSS screen saver - Datarecover fork"
    VALUE "FileVersion", "1.2.0"

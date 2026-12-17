@@ -47,7 +47,7 @@ jobs:
           $offset = [BitConverter]::ToInt32($bytes,60)
           if ([BitConverter]::ToUInt16($bytes,$offset+4) -ne ${{ matrix.machine }}) { throw 'Wrong architecture' }
           if ($file.VersionInfo.FileVersion -ne '1.2.0') { throw 'Wrong version' }
-          if ($file.VersionInfo.LegalCopyright -cne "(C) Alexander Tsymbal  aka (0deHunter") { throw "Wrong copyright" }
+          if ($file.VersionInfo.LegalCopyright -cne "(C) Alexander Tsymbal aka (0deHunter") { throw "Wrong copyright" }
           ./test.exe
           if ($LASTEXITCODE -ne 0) { throw 'Native tests failed' }
           $p = Start-Process -FilePath $file.FullName -ArgumentList '/c' -PassThru
